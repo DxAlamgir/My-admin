@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProHub Admin - Full Working</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body { background: #f0f2f5; }
+        .admin-card { transition: all 0.2s; }
+        .admin-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+        .toast {
+            position: fixed; bottom: 20px; right: 20px; background: #1f2937; color: white;
+            padding: 12px 20px; border-radius: 40px; z-index: 1000; display: flex;
+            align-items: center; gap: 10px; transform: translateX(120%); transition: transform 0.3s ease;
+        }
+        .toast.show { transform: translateX(0); }
+        .status-badge { padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
+        .status-pending { background: #fef3c7; color: #b45309; }
+        .status-approved { background: #d1fae5; color: #065f46; }
+        .status-rejected { background: #fee2e2; color: #991b1b; }
+        .tab-btn.active {
+            border-bottom: 2px solid #4f46e5;
+            color: #4f46e5;
+        }
+    </style>
+</head>
+<body>
+    <!-- Admin Dashboard (Direct Access, No Login) -->
+    <nav class="bg-indigo-800 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-crown text-2xl"></i>
+                <h1 class="text-xl font-bold">ProHub Admin Dashboard (Full Working)</h1>
+            </div>
+            <div class="flex gap-3">
+                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm flex items-center gap-2"><i class="fas fa-arrow-left"></i> Back to Store</a>
+                <button id="refreshBtn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-sm flex items-center gap-2"><i class="fas fa-sync-alt"></i> Refresh Data</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Statistics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-2xl shadow p-5 admin-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-sm">Total Users</p><p id="totalUsers" class="text-3xl font-bold">0</p></div><i class="fas fa-users text-3xl text-indigo-400"></i></div></div>
+            <div class="bg-white rounded-2xl shadow p-5 admin-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-sm">Total Purchases (৳)</p><p id="totalPurchaseAmount" class="text-3xl font-bold">0</p></div><i class="fas fa-shopping-cart text-3xl text-green-400"></i></div></div>
+            <div class="bg-white rounded-2xl shadow p-5 admin-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-sm">Pending Payments</p><p id="pendingPaymentsCount" class="text-3xl font-bold">0</p></div><i class="fas fa-clock text-3xl text-yellow-400"></i></div></div>
+            <div class="bg-white rounded-2xl shadow p-5 admin-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-sm">Total Products</p><p id="totalProducts" class="text-3xl font-bold">0</p></div><i class="fas fa-cubes text-3xl text-purple-400"></i></div></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="bg-white rounded-xl shadow mb-6">
+            <div class="border-b flex flex-wrap">
+                <button class="tab-btn active px-6 py-3 font-medium" data-tab="dashboard">📊 Dashboard</button>
+                <button class="tab-btn px-6 py-3 font-medium text-gray-600" data-tab="qr">📸 QR Code</button>
+                <button class="tab-btn px-6 py-3 font-medium text-gray-600" data-tab="products">📦 Products</button>
+                <button class="tab-btn px-6 py-3 font-medium text-gray-600" data-tab="payments">💳 Wallet Requests</button>
+                <button class="tab-btn px-6 py-3 font-medium text-gray-600" data-tab="users">👥 Users & Plans</button>
+            </div>
+        </div>
+
+        <!-- Tab Contents -->
+        <div id="dashboardTab" class="tab-content">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl shadow p-5"><h3 class="font-bold text-lg mb-3"><i class="fas fa-chart-line text-indigo-500"></i> Recent Purchases</h3><div id="recentPurchasesList" class="space-y-2 max-h-80 overflow-y-auto">Loading...</div></div>
+                <div class="bg-white rounded-xl shadow p-5"><h3 class="font-bold text-lg mb-3"><i class="fas fa-exclamation-triangle text-yellow-500"></i> Pending Payments</h3><div id="pendingPaymentsList" class="space-y-2 max-h-80 overflow-y-auto">Loading...</div></div>
+            </div>
+        </div>
+
+        <div id="qrTab" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-6"><h2 class="text-xl font-bold mb-4">📸 QR Code Management</h2><p class="text-gray-500 mb-4">Update QR code image URL (users will see this when recharging).</p><div class="flex gap-3"><input type="url" id="qrUrlInput" placeholder="Enter image URL (QR code)" class="flex-1 border rounded-xl p-3"><button id="updateQrBtn" class="bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700">Update QR</button></div><div class="mt-4 p-3 bg-gray-50 rounded-xl"><p class="text-sm text-gray-600">Current QR preview:</p><img id="qrPreview" src="https://via.placeholder.com/150" class="w-32 h-32 object-contain mt-2 border rounded-lg"></div><p id="qrUpdateMsg" class="text-green-600 mt-2"></p></div>
+        </div>
+
+        <div id="productsTab" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-6 mb-6"><h2 class="text-xl font-bold mb-4">➕ Add New Product</h2><form id="addProductForm" class="grid md:grid-cols-2 gap-4"><input type="text" id="prodName" placeholder="Product Name" class="border rounded-xl p-3" required><select id="prodCategory" class="border rounded-xl p-3"><option value="injector">Injector</option><option value="panel">Panel</option><option value="macro">Macro</option><option value="modmenu">Mod Menu</option><option value="src">SRC Files</option></select><input type="number" id="prodPrice" placeholder="Price (৳)" class="border rounded-xl p-3" required><input type="url" id="prodDownloadLink" placeholder="Download Link (file link)" class="border rounded-xl p-3" required><input type="text" id="prodDesc" placeholder="Description (optional)" class="border rounded-xl p-3"><input type="url" id="prodImage" placeholder="Product Image URL (optional)" class="border rounded-xl p-3"><button type="submit" class="bg-green-600 text-white py-3 rounded-xl font-semibold col-span-full hover:bg-green-700">➕ Create Product</button></form></div>
+            <div class="bg-white rounded-xl shadow p-6"><h2 class="text-xl font-bold mb-4">📦 All Products</h2><div id="productsList" class="space-y-3 max-h-96 overflow-y-auto">Loading products...</div></div>
+        </div>
+
+        <div id="paymentsTab" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-6"><h2 class="text-xl font-bold mb-4">💳 Wallet Recharge Requests</h2><div id="allPaymentsList" class="space-y-3">Loading...</div></div>
+        </div>
+
+        <div id="usersTab" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-6"><h2 class="text-xl font-bold mb-4">👥 User Management & Planning</h2><div class="mb-4 flex gap-3"><input type="text" id="searchUser" placeholder="Search by email or UID" class="border rounded-xl p-2 flex-1"><button id="searchUserBtn" class="bg-indigo-600 text-white px-4 rounded-xl">Search</button></div><div id="usersList" class="space-y-4 max-h-96 overflow-y-auto">Loading users...</div></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"><i class="fas fa-check-circle"></i> <span id="toastMsg"></span></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, get, set, push, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCsmtRzWh_jP8zjoF-Y-mx9_rJccuq7rNA",
+            authDomain: "rgfff-19a9e.firebaseapp.com",
+            databaseURL: "https://rgfff-19a9e-default-rtdb.firebaseio.com",
+            projectId: "rgfff-19a9e",
+            storageBucket: "rgfff-19a9e.firebasestorage.app",
+            messagingSenderId: "969291045242",
+            appId: "1:969291045242:web:a496ae64d381ef164f1ec3",
+            measurementId: "G-8D54G1NSQ1"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.style.background = isError ? '#ef4444' : '#10b981';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Global refresh function
+        async function refreshAllData() {
+            await loadDashboard();
+            await loadQrSettings();
+            await loadProducts();
+            await loadAllPayments();
+            await loadAllUsers();
+            showToast("All data refreshed!");
+        }
+
+        // Tab switching
+        const tabs = document.querySelectorAll('.tab-btn');
+        const contents = {
+            dashboard: document.getElementById('dashboardTab'),
+            qr: document.getElementById('qrTab'),
+            products: document.getElementById('productsTab'),
+            payments: document.getElementById('paymentsTab'),
+            users: document.getElementById('usersTab')
+        };
+        tabs.forEach(btn => {
+            btn.addEventListener('click', () => {
+                Object.values(contents).forEach(c => c.classList.add('hidden'));
+                contents[btn.dataset.tab].classList.remove('hidden');
+                tabs.forEach(b => b.classList.remove('active', 'text-indigo-600'));
+                btn.classList.add('active', 'text-indigo-600');
+            });
+        });
+
+        // ---------- Dashboard ----------
+        async function loadDashboard() {
+            try {
+                const [usersSnap, purchasesSnap, paymentsSnap, productsSnap] = await Promise.all([
+                    get(ref(db, 'users')),
+                    get(ref(db, 'purchases')),
+                    get(ref(db, 'paymentRequests')),
+                    get(ref(db, 'products'))
+                ]);
+                const users = usersSnap.val() || {};
+                document.getElementById('totalUsers').innerText = Object.keys(users).length;
+
+                const purchases = purchasesSnap.val() || {};
+                let total = 0;
+                Object.values(purchases).forEach(p => total += p.price || 0);
+                document.getElementById('totalPurchaseAmount').innerText = total;
+
+                const payments = paymentsSnap.val() || {};
+                document.getElementById('pendingPaymentsCount').innerText = Object.values(payments).filter(p => p.status === 'pending').length;
+
+                document.getElementById('totalProducts').innerText = Object.keys(productsSnap.val() || {}).length;
+
+                // Recent purchases
+                const recent = Object.entries(purchases).sort((a,b) => b[1].purchasedAt - a[1].purchasedAt).slice(0,5);
+                const recentDiv = document.getElementById('recentPurchasesList');
+                if (recent.length === 0) recentDiv.innerHTML = '<div class="text-gray-400 text-center py-4">No purchases yet</div>';
+                else {
+                    let html = '';
+                    for (let [id, p] of recent) {
+                        html += `<div class="bg-gray-50 p-3 rounded-lg flex justify-between"><div><span class="font-semibold">${p.productName}</span><br><span class="text-xs text-gray-500">${new Date(p.purchasedAt).toLocaleString()}</span></div><div class="text-indigo-600 font-bold">${p.price} ৳</div></div>`;
+                    }
+                    recentDiv.innerHTML = html;
+                }
+
+                // Pending payments list
+                const pending = Object.entries(payments).filter(([_, p]) => p.status === 'pending');
+                const pendingDiv = document.getElementById('pendingPaymentsList');
+                if (pending.length === 0) pendingDiv.innerHTML = '<div class="text-gray-400 text-center py-4">No pending requests</div>';
+                else {
+                    let html = '';
+                    for (let [id, req] of pending) {
+                        html += `<div class="bg-yellow-50 border border-yellow-200 p-3 rounded-lg"><p><span class="font-semibold">User:</span> ${req.userEmail}</p><p><span class="font-semibold">Amount:</span> ${req.amount} ৳</p><p><span class="font-semibold">Txn ID:</span> ${req.transactionId}</p><div class="flex gap-2 mt-2"><button onclick="approvePayment('${id}', '${req.userId}', ${req.amount})" class="bg-green-500 text-white px-3 py-1 rounded text-sm">✅ Approve</button><button onclick="rejectPayment('${id}')" class="bg-red-500 text-white px-3 py-1 rounded text-sm">❌ Reject</button></div></div>`;
+                    }
+                    pendingDiv.innerHTML = html;
+                }
+            } catch (error) {
+                console.error("Dashboard error:", error);
+                showToast("Error loading dashboard: " + error.message, true);
+            }
+        }
+
+        // ---------- QR Code ----------
+        async function loadQrSettings() {
+            try {
+                const snap = await get(ref(db, 'settings/qrCodeUrl'));
+                const url = snap.val() || 'https://via.placeholder.com/150?text=Set+QR+URL';
+                document.getElementById('qrPreview').src = url;
+                document.getElementById('qrUrlInput').value = url;
+            } catch (error) {
+                console.error("QR load error:", error);
+            }
+        }
+
+        document.getElementById('updateQrBtn').addEventListener('click', async () => {
+            const newUrl = document.getElementById('qrUrlInput').value.trim();
+            if (!newUrl) { showToast("Please enter a valid image URL", true); return; }
+            try {
+                await set(ref(db, 'settings/qrCodeUrl'), newUrl);
+                document.getElementById('qrPreview').src = newUrl;
+                document.getElementById('qrUpdateMsg').innerText = "✅ QR code updated!";
+                setTimeout(() => document.getElementById('qrUpdateMsg').innerText = "", 2000);
+                showToast("QR code updated");
+            } catch (error) {
+                showToast("Update failed: " + error.message, true);
+            }
+        });
+
+        // ---------- Products ----------
+        async function loadProducts() {
+            try {
+                const snap = await get(ref(db, 'products'));
+                const products = snap.val() || {};
+                const container = document.getElementById('productsList');
+                if (Object.keys(products).length === 0) { container.innerHTML = '<div class="text-gray-400 text-center py-4">No products added</div>'; return; }
+                let html = '';
+                for (let [id, prod] of Object.entries(products)) {
+                    html += `<div class="border rounded-xl p-4 flex flex-wrap justify-between items-center gap-3">
+                                <div class="flex-1"><h3 class="font-bold">${prod.name}</h3><p class="text-sm text-gray-500">${prod.category} | ${prod.price} ৳</p><p class="text-xs text-gray-400 truncate">Link: ${prod.downloadLink}</p></div>
+                                <div class="flex gap-2"><button onclick="editProduct('${id}', '${prod.downloadLink}')" class="bg-blue-100 text-blue-700 px-3 py-1 rounded text-sm"><i class="fas fa-edit"></i> Edit Link</button><button onclick="deleteProduct('${id}')" class="bg-red-100 text-red-600 px-3 py-1 rounded text-sm"><i class="fas fa-trash"></i> Delete</button></div>
+                            </div>`;
+                }
+                container.innerHTML = html;
+            } catch (error) {
+                console.error("Products load error:", error);
+                document.getElementById('productsList').innerHTML = '<div class="text-red-500">Error loading products</div>';
+            }
+        }
+
+        window.editProduct = async (id, currentLink) => {
+            const newLink = prompt("Enter new download link (file URL):", currentLink);
+            if (newLink && newLink.trim()) {
+                try {
+                    await update(ref(db, `products/${id}`), { downloadLink: newLink.trim() });
+                    showToast("Product link updated");
+                    loadProducts();
+                } catch (error) {
+                    showToast("Update failed: " + error.message, true);
+                }
+            }
+        };
+        window.deleteProduct = async (id) => {
+            if (confirm("Delete this product permanently?")) {
+                try {
+                    await remove(ref(db, `products/${id}`));
+                    showToast("Product deleted");
+                    loadProducts();
+                    loadDashboard();
+                } catch (error) {
+                    showToast("Delete failed: " + error.message, true);
+                }
+            }
+        };
+
+        document.getElementById('addProductForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('prodName').value.trim();
+            const category = document.getElementById('prodCategory').value;
+            const price = parseFloat(document.getElementById('prodPrice').value);
+            const downloadLink = document.getElementById('prodDownloadLink').value.trim();
+            const description = document.getElementById('prodDesc').value.trim();
+            const imageUrl = document.getElementById('prodImage').value.trim();
+            if (!name || !price || !downloadLink) { showToast("Name, price and download link required", true); return; }
+            try {
+                await push(ref(db, 'products'), {
+                    name, category, price, downloadLink, description, imageUrl, createdAt: Date.now()
+                });
+                showToast("Product added");
+                document.getElementById('addProductForm').reset();
+                loadProducts();
+                loadDashboard();
+            } catch (error) {
+                showToast("Add failed: " + error.message, true);
+            }
+        });
+
+        // ---------- Payments ----------
+        async function loadAllPayments() {
+            try {
+                const snap = await get(ref(db, 'paymentRequests'));
+                const payments = snap.val() || {};
+                const container = document.getElementById('allPaymentsList');
+                if (Object.keys(payments).length === 0) { container.innerHTML = '<div class="text-gray-400 text-center py-4">No payment requests</div>'; return; }
+                let html = '';
+                for (let [id, req] of Object.entries(payments)) {
+                    let statusClass = '';
+                    let statusText = req.status;
+                    if (req.status === 'pending') statusClass = 'bg-yellow-100 text-yellow-800';
+                    else if (req.status === 'approved') statusClass = 'bg-green-100 text-green-800';
+                    else statusClass = 'bg-gray-100 text-gray-800';
+              
